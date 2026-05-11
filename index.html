@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calendario inteligente con API meteorológica</title>
+  <style>
+    :root {
+      --azul: #0b6bdc;
+      --azul-oscuro: #084a9b;
+      --fondo: #f4f7fb;
+      --texto: #172033;
+      --gris: #64748b;
+      --borde: #dbe4f0;
+      --verde: #0f766e;
+      --amarillo: #b45309;
+      --rojo: #b91c1c;
+      --morado: #6d28d9;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--fondo);
+      color: var(--texto);
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--azul), var(--azul-oscuro));
+      color: white;
+      padding: 34px 20px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0 0 10px;
+      font-size: 34px;
+    }
+
+    header p {
+      margin: 0;
+      opacity: 0.95;
+      font-size: 17px;
+    }
+
+    main {
+      max-width: 1250px;
+      margin: 30px auto;
+      padding: 0 20px 40px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .panel {
+      background: white;
+      border: 1px solid var(--borde);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.06);
+    }
+
+    h2, h3 {
+      margin-top: 0;
+    }
+
+    p {
+      line-height: 1.45;
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid var(--borde);
+      font-size: 15px;
+    }
+
+    button {
+      margin-top: 16px;
+      background: var(--azul);
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: var(--azul-oscuro);
+      transform: translateY(-1px);
+    }
+
+    .btn-secundario {
+      background: #eef4ff;
+      color: var(--azul-oscuro);
+      border: 1px solid #c7dcff;
+    }
+
+    .btn-secundario:hover {
+      background: #dceaff;
+    }
+
+    .resumen-api {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .dato {
+      background: #f8fafc;
+      border: 1px solid var(--borde);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .dato span {
+      display: block;
+      color: var(--gris);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .dato strong {
+      display: block;
+      font-size: 21px;
+      color: var(--azul-oscuro);
+    }
+
+    .alerta {
+      padding: 14px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      line-height: 1.45;
+    }
+
+    .calendario {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+    }
+
+    .dia {
+      background: white;
+      border: 1px solid var(--borde);
+      border-radius: 16px;
+      padding: 13px;
+      min-height: 170px;
+      position: relative;
+    }
+
+    .dia.recomendado {
+      border: 2px solid var(--verde);
+      background: #ecfdf5;
+    }
+
+    .dia.precaucion {
+      border: 2px solid var(--amarillo);
+      background: #fffbeb;
+    }
+
+    .dia.no-recomendado {
+      border: 2px solid var(--rojo);
+      background: #fef2f2;
+    }
+
+    .fecha {
+      font-weight: bold;
+      margin-bottom: 8px;
+      color: var(--azul-oscuro);
+    }
+
+    .estado {
+      display: inline-block;
+      padding: 5px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .estado.ok {
+      background: #ccfbf1;
+      color: #115e59;
+    }
+
+    .estado.warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .estado.bad {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .meteo {
+      color: var(--gris);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .evento {
+      margin-top: 10px;
+      padding: 9px;
+      border-radius: 10px;
+      background: #eef4ff;
+      color: #1e3a8a;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .explicacion {
+      margin-top: 9px;
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.35;
+    }
+
+    .lista-eventos {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .evento-pendiente {
+      border: 1px solid var(--borde);
+      padding: 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+
+    .evento-pendiente strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .codigo {
+      background: #0f172a;
+      color: #dbeafe;
+      border-radius: 14px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 20px;
+    }
+
+    .oculto {
+      display: none;
+    }
+
+    @media (max-width: 1050px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .calendario {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .resumen-api {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 650px) {
+      .calendario, .resumen-api {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Calendario inteligente con API externa</h1>
+    <p>Demo: planificación automática de eventos usando la API de Open‑Meteo</p>
+  </header>
+
+  <main>
+    <div class="layout">
+      <aside class="panel">
+        <h2>Configuración</h2>
+        <p>
+          Esta demo consulta la previsión meteorológica y reorganiza eventos en el calendario
+          según lluvia, temperatura y viento.
+        </p>
+
+        <label for="ciudad">Ciudad</label>
+        <input id="ciudad" type="text" value="Valencia" placeholder="Valencia, Madrid, Barcelona...">
+
+        <label for="evento">Tipo de evento</label>
+        <select id="evento">
+          <option value="excursion">Excursión escolar</option>
+          <option value="deporte">Actividad deportiva</option>
+          <option value="graduacion">Ensayo de graduación</option>
+          <option value="reunion">Reunión con familias</option>
+        </select>
+
+        <label for="prioridad">Prioridad</label>
+        <select id="prioridad">
+          <option value="alta">Alta: buscar el mejor día posible</option>
+          <option value="media">Media: permitir días con precaución</option>
+          <option value="baja">Baja: solo evitar mal tiempo claro</option>
+        </select>
+
+        <button id="btn-consultar">Consultar API y planificar</button>
+        <button id="btn-demo" class="btn-secundario">Cargar demo rápida</button>
+
+        <hr style="margin: 24px 0; border: none; border-top: 1px solid var(--borde);">
+
+        <h3>Eventos pendientes</h3>
+        <div class="lista-eventos">
+          <div class="evento-pendiente">
+            <strong>Excursión escolar</strong>
+            Necesita día sin lluvia y con viento bajo.
+          </div>
+          <div class="evento-pendiente">
+            <strong>Actividad deportiva</strong>
+            Mejor con temperatura moderada.
+          </div>
+          <div class="evento-pendiente">
+            <strong>Ensayo de graduación</strong>
+            Puede hacerse con precaución si el tiempo no es extremo.
+          </div>
+        </div>
+      </aside>
+
+      <section class="panel">
+        <h2>Resultado de la API + valor añadido</h2>
+
+        <div id="estado" class="alerta">
+          Pulsa el botón para consultar la API. La aplicación analizará los próximos días y propondrá el mejor hueco.
+        </div>
+
+        <div id="resumen-api" class="resumen-api oculto">
+          <div class="dato">
+            <span>Mejor día</span>
+            <strong id="mejor-dia">--</strong>
+          </div>
+          <div class="dato">
+            <span>Temperatura</span>
+            <strong id="mejor-temp">--</strong>
+          </div>
+          <div class="dato">
+            <span>Lluvia</span>
+            <strong id="mejor-lluvia">--</strong>
+          </div>
+          <div class="dato">
+            <span>Puntuación</span>
+            <strong id="mejor-score">--</strong>
+          </div>
+        </div>
+
+        <h2>Calendario de planificación</h2>
+        <div id="calendario" class="calendario"></div>
+
+        <h2 style="margin-top: 26px;">Código clave de la demo</h2>
+        <pre class="codigo"><code>// 1. Se consulta una API externa real
+const respuesta = await fetch(url);
+const datos = await respuesta.json();
+
+// 2. La app convierte datos meteorológicos en puntuaciones
+const puntuacion = calcularPuntuacionDia(dia, tipoEvento, prioridad);
+
+// 3. La app añade valor: recomienda el mejor día
+const mejorDia = diasOrdenados[0];</code></pre>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const ciudades = {
+      "valencia": { lat: 39.4699, lon: -0.3763 },
+      "madrid": { lat: 40.4168, lon: -3.7038 },
+      "barcelona": { lat: 41.3874, lon: 2.1686 },
+      "alicante": { lat: 38.3452, lon: -0.4810 },
+      "sevilla": { lat: 37.3891, lon: -5.9845 }
+    };
+
+    const nombresEventos = {
+      excursion: "Excursión escolar",
+      deporte: "Actividad deportiva",
+      graduacion: "Ensayo de graduación",
+      reunion: "Reunión con familias"
+    };
+
+    document.getElementById("btn-consultar").addEventListener("click", consultarApi);
+    document.getElementById("btn-demo").addEventListener("click", cargarDemoRapida);
+
+    function obtenerCoordenadas(ciudad) {
+      const clave = ciudad.trim().toLowerCase();
+      return ciudades[clave] || ciudades["valencia"];
+    }
+
+    async function consultarApi() {
+      const ciudad = document.getElementById("ciudad").value || "Valencia";
+      const coords = obtenerCoordenadas(ciudad);
+
+      document.getElementById("estado").textContent = "Consultando API de Open‑Meteo y analizando calendario...";
+
+      try {
+        /*
+          API usada:
+          Open‑Meteo Forecast API.
+
+          Pedimos previsión diaria de:
+          - temperatura máxima
+          - temperatura mínima
+          - probabilidad máxima de precipitación
+          - velocidad máxima del viento
+
+          Con esos datos, la aplicación decide qué días son mejores para planificar eventos.
+        */
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&forecast_days=7&timezone=auto`;
+
+        const respuesta = await fetch(url);
+
+        if (!respuesta.ok) {
+          throw new Error("No se pudo obtener respuesta de la API");
+        }
+
+        const datos = await respuesta.json();
+
+        const dias = datos.daily.time.map((fecha, index) => ({
+          fecha,
+          tempMax: datos.daily.temperature_2m_max[index],
+          tempMin: datos.daily.temperature_2m_min[index],
+          lluvia: datos.daily.precipitation_probability_max[index],
+          viento: datos.daily.wind_speed_10m_max[index]
+        }));
+
+        procesarCalendario(dias, ciudad);
+      } catch (error) {
+        document.getElementById("estado").textContent =
+          "No se ha podido consultar la API. Se carga una demo local para poder exponer.";
+        cargarDemoRapida();
+      }
+    }
+
+    function cargarDemoRapida() {
+      const hoy = new Date();
+      const dias = [];
+
+      const datosDemo = [
+        { tempMax: 19, tempMin: 12, lluvia: 20, viento: 12 },
+        { tempMax: 22, tempMin: 14, lluvia: 10, viento: 10 },
+        { tempMax: 16, tempMin: 9, lluvia: 80, viento: 35 },
+        { tempMax: 25, tempMin: 17, lluvia: 15, viento: 18 },
+        { tempMax: 28, tempMin: 19, lluvia: 5, viento: 24 },
+        { tempMax: 18, tempMin: 11, lluvia: 55, viento: 22 },
+        { tempMax: 21, tempMin: 13, lluvia: 25, viento: 14 }
+      ];
+
+      for (let i = 0; i < 7; i++) {
+        const fecha = new Date(hoy);
+        fecha.setDate(hoy.getDate() + i);
+
+        dias.push({
+          fecha: fecha.toISOString().split("T")[0],
+          ...datosDemo[i]
+        });
+      }
+
+      procesarCalendario(dias, "Valencia");
+    }
+
+    function procesarCalendario(dias, ciudad) {
+      const tipoEvento = document.getElementById("evento").value;
+      const prioridad = document.getElementById("prioridad").value;
+
+      const diasAnalizados = dias.map(dia => {
+        const analisis = calcularPuntuacionDia(dia, tipoEvento, prioridad);
+
+        return {
+          ...dia,
+          ...analisis
+        };
+      });
+
+      const diasOrdenados = [...diasAnalizados].sort((a, b) => b.puntuacion - a.puntuacion);
+      const mejorDia = diasOrdenados[0];
+
+      document.getElementById("resumen-api").classList.remove("oculto");
+      document.getElementById("mejor-dia").textContent = formatearFechaCorta(mejorDia.fecha);
+      document.getElementById("mejor-temp").textContent = `${mejorDia.tempMin}º / ${mejorDia.tempMax}º`;
+      document.getElementById("mejor-lluvia").textContent = `${mejorDia.lluvia}%`;
+      document.getElementById("mejor-score").textContent = `${mejorDia.puntuacion}/100`;
+
+      document.getElementById("estado").innerHTML = `
+        <strong>Análisis para ${ciudad}:</strong><br>
+        La API devuelve previsión meteorológica de 7 días. La aplicación añade una capa propia:
+        analiza cada día, calcula una puntuación y recomienda programar
+        <strong>${nombresEventos[tipoEvento]}</strong> el día
+        <strong>${formatearFechaLarga(mejorDia.fecha)}</strong>.
+      `;
+
+      pintarCalendario(diasAnalizados, mejorDia, tipoEvento);
+    }
+
+    function calcularPuntuacionDia(dia, tipoEvento, prioridad) {
+      let puntuacion = 100;
+      const motivos = [];
+
+      /*
+        Reglas generales:
+        Penalizamos lluvia, viento y temperaturas extremas.
+      */
+      if (dia.lluvia >= 70) {
+        puntuacion -= 50;
+        motivos.push("alta probabilidad de lluvia");
+      } else if (dia.lluvia >= 40) {
+        puntuacion -= 25;
+        motivos.push("posible lluvia");
+      }
+
+      if (dia.viento >= 35) {
+        puntuacion -= 30;
+        motivos.push("viento fuerte");
+      } else if (dia.viento >= 25) {
+        puntuacion -= 15;
+        motivos.push("viento moderado");
+      }
+
+      if (dia.tempMax >= 30) {
+        puntuacion -= 25;
+        motivos.push("temperatura alta");
+      }
+
+      if (dia.tempMin <= 8) {
+        puntuacion -= 20;
+        motivos.push("temperatura baja");
+      }
+
+      /*
+        Reglas específicas según el tipo de evento.
+        Aquí está el valor añadido del proyecto.
+      */
+      if (tipoEvento === "excursion") {
+        if (dia.lluvia > 30) puntuacion -= 20;
+        if (dia.viento > 25) puntuacion -= 15;
+      }
+
+      if (tipoEvento === "deporte") {
+        if (dia.tempMax > 27) puntuacion -= 20;
+        if (dia.lluvia > 40) puntuacion -= 25;
+      }
+
+      if (tipoEvento === "graduacion") {
+        if (dia.lluvia > 50) puntuacion -= 15;
+      }
+
+      if (tipoEvento === "reunion") {
+        // Las reuniones pueden hacerse en interior, por eso se penaliza menos.
+        if (dia.lluvia > 70) puntuacion -= 10;
+      }
+
+      /*
+        La prioridad modifica la exigencia del sistema.
+      */
+      if (prioridad === "alta" && puntuacion < 75) {
+        motivos.push("no cumple prioridad alta");
+      }
+
+      if (prioridad === "baja") {
+        puntuacion += 8;
+      }
+
+      puntuacion = Math.max(0, Math.min(100, Math.round(puntuacion)));
+
+      let estado = "recomendado";
+      let etiqueta = "Recomendado";
+      let clase = "ok";
+
+      if (puntuacion < 70 && puntuacion >= 45) {
+        estado = "precaucion";
+        etiqueta = "Con precaución";
+        clase = "warn";
+      }
+
+      if (puntuacion < 45) {
+        estado = "no-recomendado";
+        etiqueta = "Evitar";
+        clase = "bad";
+      }
+
+      if (motivos.length === 0) {
+        motivos.push("buenas condiciones meteorológicas");
+      }
+
+      return {
+        puntuacion,
+        estado,
+        etiqueta,
+        clase,
+        motivo: motivos.join(", ")
+      };
+    }
+
+    function pintarCalendario(dias, mejorDia, tipoEvento) {
+      const contenedor = document.getElementById("calendario");
+      contenedor.innerHTML = "";
+
+      dias.forEach(dia => {
+        const tarjeta = document.createElement("article");
+        tarjeta.className = `dia ${dia.estado}`;
+
+        const esMejorDia = dia.fecha === mejorDia.fecha;
+
+        tarjeta.innerHTML = `
+          <div class="fecha">${formatearFechaCorta(dia.fecha)}</div>
+          <span class="estado ${dia.clase}">${dia.etiqueta}</span>
+          <div class="meteo">
+            🌡️ ${dia.tempMin}º / ${dia.tempMax}º<br>
+            🌧️ Lluvia: ${dia.lluvia}%<br>
+            💨 Viento: ${dia.viento} km/h<br>
+            ⭐ Puntuación: ${dia.puntuacion}/100
+          </div>
+          ${esMejorDia ? `<div class="evento">${nombresEventos[tipoEvento]} asignado aquí</div>` : ""}
+          <div class="explicacion">
+            <strong>Análisis:</strong> ${dia.motivo}.
+          </div>
+        `;
+
+        contenedor.appendChild(tarjeta);
+      });
+    }
+
+    function formatearFechaCorta(fechaISO) {
+      const fecha = new Date(fechaISO + "T00:00:00");
+      return fecha.toLocaleDateString("es-ES", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short"
+      });
+    }
+
+    function formatearFechaLarga(fechaISO) {
+      const fecha = new Date(fechaISO + "T00:00:00");
+      return fecha.toLocaleDateString("es-ES", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        year: "numeric"
+      });
+    }
+
+    cargarDemoRapida();
+  </script>
+</body>
+</html>
